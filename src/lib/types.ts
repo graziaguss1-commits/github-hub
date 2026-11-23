@@ -109,6 +109,12 @@ export type PlanDose = {
   status: "prevista" | "realizada";
   observacao: string | null;
   created_at: string;
+  substituto_procedure_id: string | null;
+  substituto_dose: number | null;
+  substituto_unidade: UnidadeDose | null;
+  troca_motivo: string | null;
+  trocado_por: string | null;
+  trocado_em: string | null;
 };
 
 export type Application = {
@@ -133,6 +139,8 @@ export type ApplicationItem = {
   dose_prevista: number;
   dose_real: number;
   unidade: UnidadeDose;
+  substituto: boolean;
+  dose_original: number | null;
 };
 
 export type ApplicationConsumption = {

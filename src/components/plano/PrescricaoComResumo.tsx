@@ -14,13 +14,14 @@ import { Prescricao } from "./Prescricao";
 
 /** Junta doses iguais da mesma semana: "GHK-CU 10 UI ×7". */
 function agrupar(doses: DadosPlano["doses"]) {
-  const mapa = new Map<string, { chave: string; purchase_id: string; dose: number; realizada: boolean; n: number }>();
+  const mapa = new Map<string, { chave: string; purchase_id: string; dose: number; realizada: boolean; n: number; troca: string | null }>();
   for (const d of doses) {
     const realizada = d.status === "realizada";
-    const chave = `${d.purchase_id}:${d.dose}:${realizada}`;
+    const troca = d.substituto_procedure_id ?? "";
+    const chave = `${d.purchase_id}:${d.dose}:${realizada}:${troca}`;
     const g = mapa.get(chave);
     if (g) g.n++;
-    else mapa.set(chave, { chave, purchase_id: d.purchase_id, dose: d.dose, realizada, n: 1 });
+    else mapa.set(chave, { chave, purchase_id: d.purchase_id, dose: d.dose, realizada, n: 1, troca: troca || null });
   }
   return [...mapa.values()];
 }
@@ -111,7 +112,9 @@ export function PrescricaoComResumo({ plano, dados }: { plano: Plan; dados: Dado
                   className="inline-flex max-w-64 items-center gap-2 rounded-full px-3 py-1 text-sm text-white"
                   style={{ background: g.realizada ? "var(--sucesso)" : corDoItem(dados.compras, g.purchase_id) }}
                 >
-                  <span className="truncate">{nomeCompra(g.purchase_id)}</span>
+                  <span className="truncate">
+                    {g.troca ? `${procs.find((p) => p.id === g.troca)?.nome ?? "…"} ⇄` : nomeCompra(g.purchase_id)}
+                  </span>
                   <span className="shrink-0 opacity-80">
                     {qtd(g.dose, unidade(g.purchase_id))}
                     {g.n > 1 && ` ×${g.n}`}

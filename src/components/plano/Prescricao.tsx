@@ -10,9 +10,14 @@ import { usePode } from "@/lib/auth";
 import { dataCurta, inicioDaSemana, num, qtd, rotuloSemana, UNIDADE_LABEL } from "@/lib/format";
 import { useProcedimentos } from "@/lib/queries";
 import { check, supabase } from "@/lib/supabase";
-import type { Plan, PlanPurchase } from "@/lib/types";
+import type { Plan, PlanDose, PlanPurchase } from "@/lib/types";
 
 import { chaveSemana, corDoItem, useRecarregarPlano, type DadosPlano } from "./dados";
+
+type Troca = Pick<
+  PlanDose,
+  "substituto_procedure_id" | "substituto_dose" | "substituto_unidade" | "troca_motivo" | "trocado_por" | "trocado_em"
+>;
 
 type Chip = {
   key: string;
@@ -21,6 +26,8 @@ type Chip = {
   sub_semana: number;
   dose: string;
   realizada: boolean;
+  // troca feita no Realizar: é preservada ao salvar a prescrição
+  troca?: Troca | undefined;
 };
 
 let seq = 0;
@@ -61,6 +68,16 @@ export function Prescricao({ plano, dados }: { plano: Plan; dados: DadosPlano })
       sub_semana: d.sub_semana,
       dose: String(d.dose),
       realizada: d.status === "realizada",
+      troca: d.substituto_procedure_id
+        ? {
+            substituto_procedure_id: d.substituto_procedure_id,
+            substituto_dose: d.substituto_dose,
+            substituto_unidade: d.substituto_unidade,
+            troca_motivo: d.troca_motivo,
+            trocado_por: d.trocado_por,
+            trocado_em: d.trocado_em,
+          }
+        : undefined,
     })),
   );
   const [extras, setExtras] = useState<string[]>([]);
@@ -181,7 +198,13 @@ export function Prescricao({ plano, dados }: { plano: Plan; dados: DadosPlano })
     mutationFn: async () => {
       const doses = chips
         .filter((c) => !c.realizada)
-        .map((c) => ({ purchase_id: c.purchase_id, semana: c.semana, sub_semana: c.sub_semana, dose: num(c.dose) }));
+        .map((c) => ({
+          purchase_id: c.purchase_id,
+          semana: c.semana,
+          sub_semana: c.sub_semana,
+          dose: num(c.dose),
+          ...(c.troca ?? {}),
+        }));
       if (doses.some((d) => d.dose <= 0)) throw new Error("Há dose vazia ou zerada.");
       check(await supabase.rpc("salvar_prescricao", { p_plan_id: plano.id, p_doses: doses }));
     },
@@ -377,7 +400,13 @@ export function Prescricao({ plano, dados }: { plano: Plan; dados: DadosPlano })
                       className="size-2 shrink-0 rounded-full"
                       style={{ background: c.realizada ? "var(--sucesso)" : corDoItem(dados.compras, c.purchase_id) }}
                     />
-                    <span>{cp ? nomeCompra(cp) : "…"}</span>
+                    <span>
+                      {c.troca?.substituto_procedure_id
+                        ? `${procs.find((p) => p.id === c.troca?.substituto_procedure_id)?.nome ?? "…"} ⇄`
+                        : cp
+                          ? nomeCompra(cp)
+                          : "…"}
+                    </span>
                     {pode && !c.realizada ? (
                       <Input
                         className="h-6 w-16 px-1 text-right text-xs"

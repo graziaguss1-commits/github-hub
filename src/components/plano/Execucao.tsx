@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { addDays, format, parseISO } from "date-fns";
-import { Check, CheckCircle2, Pencil, SkipForward, Syringe, Undo2 } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, Pencil, Repeat, SkipForward, Syringe, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -15,6 +15,7 @@ import { useComposicao, useLotesComSaldo, usePerfis, useProcedimentos, useProdut
 import { check, supabase } from "@/lib/supabase";
 import type { Application, Plan, PlanDose } from "@/lib/types";
 
+import { MoverDose, TrocarDose } from "./AcoesDose";
 import { chaveSemana, consumoProduto, useRecarregarPlano, type DadosPlano } from "./dados";
 
 /** "dose 2 de 7" para doses repetidas do mesmo item na semana; vazio quando há uma só. */
@@ -55,7 +56,7 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
   const { data: procs = [] } = useProcedimentos();
   const { data: produtos = [] } = useProdutos();
   const { data: perfis = [] } = usePerfis();
-  const [realizar, setRealizar] = useState<Semana | null>(null);
+  const [realizarChave, setRealizarChave] = useState<string | null>(null);
   const [pular, setPular] = useState<Semana | null>(null);
   const [editar, setEditar] = useState<Semana | null>(null);
   const [cancelar, setCancelar] = useState<Application | null>(null);
@@ -88,6 +89,12 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
     const c = dados.compras.find((x) => x.id === purchaseId);
     return procs.find((p) => p.id === c?.procedure_id)?.nome ?? "…";
   };
+  const nomeProc = (id: string) => procs.find((p) => p.id === id)?.nome ?? "…";
+  // Dose trocada aparece como "Nova (troca de Original)".
+  const nomeDose = (d: PlanDose) =>
+    d.substituto_procedure_id ? `${nomeProc(d.substituto_procedure_id)} (troca de ${nomeCompra(d.purchase_id)})` : nomeCompra(d.purchase_id);
+  const nomeItem = (i: { procedure_id: string; purchase_id: string; substituto: boolean }) =>
+    i.substituto ? `${nomeProc(i.procedure_id)} (troca de ${nomeCompra(i.purchase_id)})` : nomeCompra(i.purchase_id);
   const unidadeCompra = (purchaseId: string) => dados.compras.find((x) => x.id === purchaseId)?.unidade_dose;
   const nomePerfil = (id: string | null) => perfis.find((p) => p.id === id)?.nome ?? "—";
   const nomeProduto = (id: string) => produtos.find((p) => p.id === id);
@@ -162,7 +169,7 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                                 const consumos = dados.consumos.filter((c) => c.application_item_id === i.id);
                                 return (
                                   <p key={i.id}>
-                                    <span className="font-semibold">{nomeCompra(i.purchase_id)}</span>
+                                    <span className="font-semibold">{nomeItem(i)}</span>
                                     <span className="text-muted-foreground">
                                       {" — "}
                                       {consumos.length
@@ -184,10 +191,19 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                                 return (
                                   <div key={d.id}>
                                     <p>
-                                      <span className="font-semibold">{nomeCompra(d.purchase_id)}</span>
-                                      <span className="text-muted-foreground"> — {qtd(d.dose, unidadeCompra(d.purchase_id))}</span>
+                                      <span className="font-semibold">{nomeDose(d)}</span>
+                                      <span className="text-muted-foreground">
+                                        {" — "}
+                                        {d.substituto_procedure_id
+                                          ? qtd(d.substituto_dose, d.substituto_unidade ?? undefined)
+                                          : qtd(d.dose, unidadeCompra(d.purchase_id))}
+                                      </span>
                                       <NumeroDose texto={numerar(todos)(d)} />
                                     </p>
+                                    {d.troca_motivo && (
+                                      <p className="text-xs italic text-muted-foreground">Troca: {d.troca_motivo}</p>
+                                    )}
+                                    {d.observacao && <p className="text-xs italic text-muted-foreground">{d.observacao}</p>}
                                     {obs && <p className="text-xs italic text-muted-foreground">{obs}</p>}
                                   </div>
                                 );
@@ -209,7 +225,7 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                             <div className="flex flex-wrap gap-1.5 pt-1 [&_button]:h-7 [&_button]:px-2.5 [&_button]:text-xs">
                               {(sit === "a_realizar" || sit === "atrasada") && s.doses.length > 0 && (
                                 <>
-                                  <Button size="sm" onClick={() => setRealizar(s)}>
+                                  <Button size="sm" onClick={() => setRealizarChave(chaveSemana(s.semana, s.sub))}>
                                     <Syringe /> Realizar
                                   </Button>
                                   <Button size="sm" variant="outline" onClick={() => setPular(s)}>
@@ -246,9 +262,20 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
         );
       })}
 
-      {realizar && <Realizar plano={plano} dados={dados} semana={realizar} nomeCompra={nomeCompra} fechar={() => setRealizar(null)} />}
+      {realizarChave && (() => {
+        const atual = semanas.flatMap((x) => x.subs).find((x) => chaveSemana(x.semana, x.sub) === realizarChave);
+        return atual ? (
+          <Realizar
+            plano={plano}
+            dados={dados}
+            semana={{ ...atual, doses: atual.doses.filter((d) => d.status === "prevista") }}
+            nomeDose={nomeDose}
+            fechar={() => setRealizarChave(null)}
+          />
+        ) : null;
+      })()}
       {pular && <Pular plano={plano} semana={pular} fechar={() => setPular(null)} />}
-      {editar && <Editar dados={dados} semana={editar} nomeCompra={nomeCompra} fechar={() => setEditar(null)} />}
+      {editar && <Editar dados={dados} semana={editar} nomeItem={nomeItem} fechar={() => setEditar(null)} />}
       {cancelar && <Cancelar app={cancelar} fechar={() => setCancelar(null)} />}
     </div>
   );
@@ -278,36 +305,42 @@ function Realizar({
   plano,
   dados,
   semana,
-  nomeCompra,
+  nomeDose,
   fechar,
 }: {
   plano: Plan;
   dados: DadosPlano;
   semana: Semana;
-  nomeCompra: (id: string) => string;
+  nomeDose: (d: PlanDose) => string;
   fechar: () => void;
 }) {
   const recarregar = useRecarregarPlano();
+  const [mover, setMover] = useState<PlanDose | null>(null);
+  const [trocar, setTrocar] = useState<PlanDose | null>(null);
+  const prevista = (d: PlanDose) => (d.substituto_procedure_id ? (d.substituto_dose ?? 1) : d.dose);
   const { data: comp = [] } = useComposicao();
   const { data: produtos = [] } = useProdutos();
   const { data: lotes = [] } = useLotesComSaldo();
   const [dataApl, setDataApl] = useState(hojeISO());
   const [obs, setObs] = useState("");
   const [form, setForm] = useState<Record<string, ItemForm>>(() =>
-    Object.fromEntries(semana.doses.map((d) => [d.id, { dose_real: String(d.dose), lotes: {} }])),
+    Object.fromEntries(semana.doses.map((d) => [d.id, { dose_real: String(prevista(d)), lotes: {} }])),
   );
 
   // Consumo por dose e produto, com o lote sugerido pela validade mais próxima (FEFO).
   const numerarDoses = numerar(semana.doses);
   const linhas = semana.doses.map((d) => {
     const compra = dados.compras.find((c) => c.id === d.purchase_id);
-    const f = form[d.id] ?? { dose_real: String(d.dose), lotes: {} };
+    // Dose trocada: composição, unidade e dose vêm da medicação nova.
+    const procId = d.substituto_procedure_id ?? compra?.procedure_id;
+    const unidade = d.substituto_unidade ?? compra?.unidade_dose;
+    const f = form[d.id] ?? { dose_real: String(prevista(d)), lotes: {} };
     const doseReal = num(f.dose_real);
     const produtosDaDose = comp
-      .filter((c) => c.procedure_id === compra?.procedure_id)
+      .filter((c) => c.procedure_id === procId)
       .map((c) => {
         const prod = produtos.find((p) => p.id === c.product_id);
-        const consumo = prod && compra ? consumoProduto(prod.unidade, compra.unidade_dose, doseReal, c.quantidade_padrao) : 0;
+        const consumo = prod && unidade ? consumoProduto(prod.unidade, unidade, doseReal, c.quantidade_padrao) : 0;
         const opcoes = lotes.filter(
           (l) => l.product_id === c.product_id && (l.validade === null || (diasAte(l.validade) ?? 0) >= 0),
         );
@@ -315,7 +348,7 @@ function Realizar({
         const escolhido = opcoes.find((l) => l.id === f.lotes[c.product_id]) ?? sugerido;
         return { prod, consumo, opcoes, escolhido };
       });
-    return { dose: d, compra, f, produtosDaDose };
+    return { dose: d, unidade, f, produtosDaDose };
   });
 
   // Mesmo lote usado por mais de uma dose: soma antes de conferir saldo.
@@ -363,15 +396,28 @@ function Realizar({
           <DialogTitle>Realizar · {rotuloSemana(semana.semana, semana.sub)}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
-          {linhas.map(({ dose, compra, f, produtosDaDose }) => (
+          {linhas.length === 0 && (
+            <p className="rounded-[12px] bg-muted p-3 text-sm text-muted-foreground">
+              Nenhuma medicação ficou nesta semana. Traga uma de outra semana ou volte.
+            </p>
+          )}
+          {linhas.map(({ dose, unidade, f, produtosDaDose }) => (
             <div key={dose.id} className="rounded-[16px] border bg-card p-4">
               <div className="mb-2 flex flex-wrap items-end gap-3">
                 <div className="flex-1">
                   <p className="font-medium">
-                    {nomeCompra(dose.purchase_id)}
+                    {nomeDose(dose)}
                     <NumeroDose texto={numerarDoses(dose)} />
                   </p>
-                  <p className="text-xs text-muted-foreground">Dose prevista: {qtd(dose.dose, compra?.unidade_dose)}</p>
+                  <p className="text-xs text-muted-foreground">Dose prevista: {qtd(prevista(dose), unidade)}</p>
+                  <div className="mt-1 flex gap-1">
+                    <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setMover(dose)}>
+                      <ArrowRight /> Mover
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setTrocar(dose)}>
+                      <Repeat /> Trocar
+                    </Button>
+                  </div>
                 </div>
                 <Campo label="Dose real" className="w-28">
                   <Input
@@ -422,6 +468,8 @@ function Realizar({
             </div>
           )}
 
+          <TrazerDose plano={plano} dados={dados} semana={semana} nomeDose={nomeDose} />
+
           <div className="grid grid-cols-2 gap-3">
             <Campo label="Data da aplicação">
               <Input type="date" value={dataApl} onChange={(e) => setDataApl(e.target.value)} />
@@ -438,12 +486,77 @@ function Realizar({
           <Button variant="outline" onClick={fechar}>
             Voltar
           </Button>
-          <Button onClick={() => salvar.mutate()} disabled={salvar.isPending || faltas.length > 0 || semLote}>
+          <Button
+            onClick={() => salvar.mutate()}
+            disabled={salvar.isPending || faltas.length > 0 || semLote || linhas.length === 0}
+          >
             <Check /> Confirmar aplicação
           </Button>
         </DialogFooter>
+        {mover && <MoverDose plano={plano} dados={dados} dose={mover} nome={nomeDose(mover)} fechar={() => setMover(null)} />}
+        {trocar && <TrocarDose dados={dados} dose={trocar} nome={nomeDose(trocar)} fechar={() => setTrocar(null)} />}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Puxa para esta semana uma dose que estava prevista em outra semana ainda não feita. */
+function TrazerDose({
+  plano,
+  dados,
+  semana,
+  nomeDose,
+}: {
+  plano: Plan;
+  dados: DadosPlano;
+  semana: Semana;
+  nomeDose: (d: PlanDose) => string;
+}) {
+  const recarregar = useRecarregarPlano();
+  const [escolha, setEscolha] = useState("");
+  const feitas = new Set(
+    dados.aplicacoes
+      .filter((a) => a.status === "concluida" || a.status === "pulada")
+      .map((a) => chaveSemana(a.semana, a.sub_semana)),
+  );
+  const outras = dados.doses
+    .filter(
+      (d) =>
+        d.status === "prevista" &&
+        !(d.semana === semana.semana && d.sub_semana === semana.sub) &&
+        !feitas.has(chaveSemana(d.semana, d.sub_semana)),
+    )
+    .sort((a, b) => a.semana - b.semana || a.sub_semana - b.sub_semana);
+
+  const trazer = useMutation({
+    mutationFn: async () =>
+      check(await supabase.rpc("mover_dose", { p_dose_id: escolha, p_semana: semana.semana, p_sub_semana: semana.sub, p_quantidade: null })),
+    onSuccess: () => {
+      toast.success("Dose trazida para esta semana.");
+      setEscolha("");
+      recarregar();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  if (outras.length === 0 || plano.status === "encerrado") return null;
+  return (
+    <div className="flex flex-wrap items-end gap-2 rounded-[12px] border border-dashed p-3">
+      <Campo label="Trazer medicação de outra semana" className="min-w-64 flex-1">
+        <Seletor value={escolha} onChange={(e) => setEscolha(e.target.value)}>
+          <option value="">Escolha…</option>
+          {outras.map((d) => (
+            <option key={d.id} value={d.id}>
+              {rotuloSemana(d.semana, d.sub_semana)} — {nomeDose(d)} ·{" "}
+              {d.substituto_procedure_id ? qtd(d.substituto_dose, d.substituto_unidade ?? undefined) : qtd(d.dose)}
+            </option>
+          ))}
+        </Seletor>
+      </Campo>
+      <Button type="button" variant="outline" onClick={() => trazer.mutate()} disabled={!escolha || trazer.isPending}>
+        Trazer
+      </Button>
+    </div>
   );
 }
 
@@ -501,12 +614,12 @@ function Pular({ plano, semana, fechar }: { plano: Plan; semana: Semana; fechar:
 function Editar({
   dados,
   semana,
-  nomeCompra,
+  nomeItem,
   fechar,
 }: {
   dados: DadosPlano;
   semana: Semana;
-  nomeCompra: (id: string) => string;
+  nomeItem: (i: { procedure_id: string; purchase_id: string; substituto: boolean }) => string;
   fechar: () => void;
 }) {
   const recarregar = useRecarregarPlano();
@@ -554,7 +667,7 @@ function Editar({
           {itens.map((i) => (
             <div key={i.id} className="flex items-end gap-3">
               <p className="flex-1 text-sm">
-                {nomeCompra(i.purchase_id)}
+                {nomeItem(i)}
                 <NumeroDose texto={numerarItens(i)} />
               </p>
               <Campo label={`Dose real (${qtd(i.dose_real, i.unidade)})`} className="w-40">
