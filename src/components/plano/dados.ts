@@ -45,7 +45,13 @@ export function useDadosPlano(planId: string | null) {
       const id = planId as string;
       const [compras, doses, aplicacoes, saldo] = await Promise.all([
         supabase.from("plan_purchases").select("*").eq("plan_id", id).order("created_at"),
-        supabase.from("plan_doses").select("*").eq("plan_id", id).order("semana").order("sub_semana"),
+        supabase
+          .from("plan_doses")
+          .select("*")
+          .eq("plan_id", id)
+          .neq("status", "cancelada")
+          .order("semana")
+          .order("sub_semana"),
         supabase.from("applications").select("*").eq("plan_id", id).order("semana"),
         supabase.from("v_saldo_compra").select("*").eq("plan_id", id),
       ]);

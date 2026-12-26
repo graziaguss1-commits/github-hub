@@ -4,7 +4,8 @@ import { ArrowRight, Check, CheckCircle2, Pencil, Repeat, SkipForward, Syringe, 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Campo, Etiqueta, Seletor, Vazio } from "@/components/app/campos";
+import { Campo, Seletor, Vazio } from "@/components/app/campos";
+import { Confirmar } from "@/components/app/Confirmar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePode } from "@/lib/auth";
 import { data, dataCurta, diasAte, hojeISO, inicioDaSemana, num, qtd, rotuloSemana } from "@/lib/format";
 import { useComposicao, useLotesComSaldo, usePerfis, useProcedimentos, useProdutos } from "@/lib/queries";
+import { MOTIVOS_PULO } from "@/lib/motivos";
 import { check, supabase } from "@/lib/supabase";
 import type { Application, Plan, PlanDose } from "@/lib/types";
 
@@ -56,6 +58,7 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
   const { data: procs = [] } = useProcedimentos();
   const { data: produtos = [] } = useProdutos();
   const { data: perfis = [] } = usePerfis();
+  const [mover, setMover] = useState<PlanDose | null>(null);
   const [realizarChave, setRealizarChave] = useState<string | null>(null);
   const [pular, setPular] = useState<Semana | null>(null);
   const [editar, setEditar] = useState<Semana | null>(null);
@@ -107,6 +110,13 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
     return (diasAte(format(fim, "yyyy-MM-dd")) ?? 0) < 0 ? "atrasada" : "a_realizar";
   }
 
+  // Pular só faz sentido na semana atrasada ou na próxima (igual ao NutroClinic).
+  const pendentes = semanas.flatMap((x) => x.subs).filter((s) => !s.app && s.doses.length > 0);
+  const proxima = pendentes[0];
+  const podePular = (s: Semana) => situacao(s) === "atrasada" || s.semana === proxima?.semana;
+  const canceladasDe = (s: Semana) =>
+    dados.aplicacoes.filter((a) => a.status === "cancelada" && a.semana === s.semana && a.sub_semana === s.sub);
+
   if (semanas.length === 0) return <Vazio>Nenhuma semana prescrita ainda.</Vazio>;
 
   return (
@@ -139,6 +149,11 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                   <span className="text-xs text-muted-foreground">
                     {dataCurta(ini)} a {dataCurta(addDays(ini, 6))}
                   </span>
+                  {ini <= new Date() && new Date() < addDays(ini, 7) && plano.status === "ativo" && (
+                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+                      Esta semana
+                    </span>
+                  )}
                   {dividida && (
                     <span className="rounded-full bg-[var(--info)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--info)]">
                       Dividida em {subs.length} aplicações
@@ -186,7 +201,7 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                                   </p>
                                 );
                               })
-                            : s.doses.map((d, _k, todos) => {
+                            : (sit === "pulada" ? [] : s.doses).map((d, _k, todos) => {
                                 const obs = dados.compras.find((c) => c.id === d.purchase_id)?.observacao;
                                 return (
                                   <div key={d.id}>
@@ -221,6 +236,33 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                             </p>
                           )}
 
+                          {s.app &&
+                            s.doses
+                              .filter((d) => d.status === "prevista")
+                              .map((d) => (
+                                <p
+                                  key={d.id}
+                                  className="flex flex-wrap items-center gap-2 rounded-[12px] bg-[var(--atencao)]/10 px-3 py-1.5 text-sm text-[var(--atencao)]"
+                                >
+                                  Ficou pendente aqui: <strong>{nomeDose(d)}</strong>
+                                  {pode && plano.status !== "encerrado" && (
+                                    <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => setMover(d)}>
+                                      <ArrowRight /> Mover para outra semana
+                                    </Button>
+                                  )}
+                                </p>
+                              ))}
+                          {canceladasDe(s).map((a) => (
+                            <p key={a.id} className="text-xs text-muted-foreground">
+                              {dados.itens.some((i) => i.application_id === a.id)
+                                ? `Aplicação de ${data(a.data_aplicacao)} cancelada`
+                                : "Pulo desfeito"}
+                              {a.cancelado_em && ` em ${format(parseISO(a.cancelado_em), "dd/MM/yyyy")}`} por{" "}
+                              {nomePerfil(a.cancelado_por)}
+                              {a.cancelamento_motivo && ` · ${a.cancelamento_motivo}`}
+                            </p>
+                          ))}
+
                           {pode && (
                             <div className="flex flex-wrap gap-1.5 pt-1 [&_button]:h-7 [&_button]:px-2.5 [&_button]:text-xs">
                               {(sit === "a_realizar" || sit === "atrasada") && s.doses.length > 0 && (
@@ -228,9 +270,11 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                                   <Button size="sm" onClick={() => setRealizarChave(chaveSemana(s.semana, s.sub))}>
                                     <Syringe /> Realizar
                                   </Button>
-                                  <Button size="sm" variant="outline" onClick={() => setPular(s)}>
-                                    <SkipForward /> Pular
-                                  </Button>
+                                  {podePular(s) && (
+                                    <Button size="sm" variant="outline" onClick={() => setPular(s)}>
+                                      <SkipForward /> Pular
+                                    </Button>
+                                  )}
                                 </>
                               )}
                               {sit === "realizada" && (
@@ -251,7 +295,7 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
                             </div>
                           )}
                         </div>
-                        <StatusSemana sit={sit} />
+                        <StatusSemana sit={sit} atraso={sit === "atrasada" ? -(diasAte(format(addDays(ini, 6), "yyyy-MM-dd")) ?? 0) : 0} />
                       </div>
                     );
                   })}
@@ -268,25 +312,33 @@ export function Execucao({ plano, dados }: { plano: Plan; dados: DadosPlano }) {
           <Realizar
             plano={plano}
             dados={dados}
+            atrasada={situacao(atual) === "atrasada"}
             semana={{ ...atual, doses: atual.doses.filter((d) => d.status === "prevista") }}
             nomeDose={nomeDose}
             fechar={() => setRealizarChave(null)}
           />
         ) : null;
       })()}
-      {pular && <Pular plano={plano} semana={pular} fechar={() => setPular(null)} />}
+      {mover && <MoverDose plano={plano} dados={dados} dose={mover} nome={nomeDose(mover)} fechar={() => setMover(null)} />}
+      {pular && <Pular plano={plano} dados={dados} semana={pular} fechar={() => setPular(null)} />}
       {editar && <Editar dados={dados} semana={editar} nomeItem={nomeItem} fechar={() => setEditar(null)} />}
-      {cancelar && <Cancelar app={cancelar} fechar={() => setCancelar(null)} />}
+      {cancelar && <Cancelar app={cancelar} dados={dados} fechar={() => setCancelar(null)} />}
     </div>
   );
 }
 
-function StatusSemana({ sit }: { sit: "realizada" | "pulada" | "bloqueada" | "atrasada" | "a_realizar" }) {
+function StatusSemana({
+  sit,
+  atraso,
+}: {
+  sit: "realizada" | "pulada" | "bloqueada" | "atrasada" | "a_realizar";
+  atraso: number;
+}) {
   const cfg = {
     realizada: { texto: "Realizada", cls: "border-transparent bg-[var(--sucesso)]/10 text-[var(--sucesso)]" },
     pulada: { texto: "Pulada", cls: "border-transparent bg-[var(--atencao)]/10 text-[var(--atencao)]" },
     bloqueada: { texto: "Bloqueada", cls: "border-transparent bg-muted text-muted-foreground" },
-    atrasada: { texto: "Atrasada", cls: "border-transparent bg-[var(--erro)]/10 text-[var(--erro)]" },
+    atrasada: { texto: `${atraso} ${atraso === 1 ? "dia" : "dias"} de atraso`, cls: "border-transparent bg-[var(--erro)]/10 text-[var(--erro)]" },
     a_realizar: { texto: "A realizar", cls: "border-transparent bg-[var(--info)]/10 text-[var(--info)]" },
   }[sit];
   return (
@@ -299,22 +351,26 @@ function StatusSemana({ sit }: { sit: "realizada" | "pulada" | "bloqueada" | "at
 
 // ─── Realizar ───────────────────────────────────────────────
 
-type ItemForm = { dose_real: string; lotes: Record<string, string> };
+// base = dose prevista quando a pessoa digitou; se a dose for movida ou trocada depois, o digitado não vale mais.
+type ItemForm = { dose_real: string; base: number; lotes: Record<string, string> };
 
 function Realizar({
   plano,
   dados,
   semana,
+  atrasada,
   nomeDose,
   fechar,
 }: {
   plano: Plan;
   dados: DadosPlano;
   semana: Semana;
+  atrasada: boolean;
   nomeDose: (d: PlanDose) => string;
   fechar: () => void;
 }) {
   const recarregar = useRecarregarPlano();
+  const [motivoAtraso, setMotivoAtraso] = useState("");
   const [mover, setMover] = useState<PlanDose | null>(null);
   const [trocar, setTrocar] = useState<PlanDose | null>(null);
   const prevista = (d: PlanDose) => (d.substituto_procedure_id ? (d.substituto_dose ?? 1) : d.dose);
@@ -323,9 +379,7 @@ function Realizar({
   const { data: lotes = [] } = useLotesComSaldo();
   const [dataApl, setDataApl] = useState(hojeISO());
   const [obs, setObs] = useState("");
-  const [form, setForm] = useState<Record<string, ItemForm>>(() =>
-    Object.fromEntries(semana.doses.map((d) => [d.id, { dose_real: String(prevista(d)), lotes: {} }])),
-  );
+  const [form, setForm] = useState<Record<string, ItemForm>>({});
 
   // Consumo por dose e produto, com o lote sugerido pela validade mais próxima (FEFO).
   const numerarDoses = numerar(semana.doses);
@@ -334,7 +388,11 @@ function Realizar({
     // Dose trocada: composição, unidade e dose vêm da medicação nova.
     const procId = d.substituto_procedure_id ?? compra?.procedure_id;
     const unidade = d.substituto_unidade ?? compra?.unidade_dose;
-    const f = form[d.id] ?? { dose_real: String(prevista(d)), lotes: {} };
+    const digitado = form[d.id];
+    const f =
+      digitado?.base === prevista(d)
+        ? digitado
+        : { dose_real: String(prevista(d)), base: prevista(d), lotes: digitado?.lotes ?? {} };
     const doseReal = num(f.dose_real);
     const produtosDaDose = comp
       .filter((c) => c.procedure_id === procId)
@@ -369,7 +427,7 @@ function Realizar({
           p_semana: semana.semana,
           p_sub_semana: semana.sub,
           p_data: dataApl,
-          p_observacoes: obs.trim() || null,
+          p_observacoes: [atrasada ? `[Atraso: ${motivoAtraso.trim()}]` : "", obs.trim()].filter(Boolean).join(" ") || null,
           p_itens: linhas.map((l) => ({
             plan_dose_id: l.dose.id,
             dose_real: num(l.f.dose_real),
@@ -387,6 +445,7 @@ function Realizar({
     onError: (e) => toast.error(e.message),
   });
 
+  const outraNoDia = dados.aplicacoes.find((a) => a.status === "concluida" && a.data_aplicacao === dataApl);
   const setItem = (id: string, f: ItemForm) => setForm((x) => ({ ...x, [id]: f }));
 
   return (
@@ -475,6 +534,21 @@ function Realizar({
               <Input type="date" value={dataApl} onChange={(e) => setDataApl(e.target.value)} />
             </Campo>
           </div>
+          {outraNoDia && (
+            <p className="rounded-[12px] bg-[var(--atencao)]/10 p-3 text-sm text-[var(--atencao)]">
+              Este tratamento já tem {rotuloSemana(outraNoDia.semana, outraNoDia.sub_semana).toLowerCase()} realizada em{" "}
+              {data(dataApl)}. Confira se é isso mesmo.
+            </p>
+          )}
+          {atrasada && (
+            <Campo label="Motivo do atraso *">
+              <Input
+                value={motivoAtraso}
+                onChange={(e) => setMotivoAtraso(e.target.value)}
+                placeholder="Informe o motivo do atraso desta aplicação"
+              />
+            </Campo>
+          )}
           <Campo label="Observações">
             <Textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2} />
           </Campo>
@@ -488,7 +562,7 @@ function Realizar({
           </Button>
           <Button
             onClick={() => salvar.mutate()}
-            disabled={salvar.isPending || faltas.length > 0 || semLote || linhas.length === 0}
+            disabled={salvar.isPending || faltas.length > 0 || semLote || linhas.length === 0 || (atrasada && !motivoAtraso.trim())}
           >
             <Check /> Confirmar aplicação
           </Button>
@@ -562,50 +636,52 @@ function TrazerDose({
 
 // ─── Pular ──────────────────────────────────────────────────
 
-function Pular({ plano, semana, fechar }: { plano: Plan; semana: Semana; fechar: () => void }) {
+function Pular({ plano, dados, semana, fechar }: { plano: Plan; dados: DadosPlano; semana: Semana; fechar: () => void }) {
   const recarregar = useRecarregarPlano();
-  const [motivo, setMotivo] = useState("");
   const salvar = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (motivo: string) =>
       check(
         await supabase.rpc("pular_semana", {
           p_plan_id: plano.id,
           p_semana: semana.semana,
           p_sub_semana: semana.sub,
-          p_motivo: motivo.trim(),
+          p_motivo: motivo,
         }),
       ),
     onSuccess: () => {
-      toast.success("Semana pulada. As seguintes andaram uma semana.");
+      toast.success("Semana pulada. As seguintes andaram.");
       recarregar();
       fechar();
     },
     onError: (e) => toast.error(e.message),
   });
+  const outraPendente = dados.doses.some(
+    (d) => d.status === "prevista" && d.semana === semana.semana && d.sub_semana !== semana.sub,
+  );
 
   return (
-    <Dialog open onOpenChange={(o) => !o && fechar()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Pular {rotuloSemana(semana.semana, semana.sub)}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-muted-foreground">
-          A dose não se perde: esta semana e todas as seguintes andam uma semana para frente. A semana pulada não
-          conta no progresso.
-        </p>
-        <Campo label="Motivo">
-          <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-        </Campo>
-        <DialogFooter>
-          <Button variant="outline" onClick={fechar}>
-            Voltar
-          </Button>
-          <Button onClick={() => salvar.mutate()} disabled={!motivo.trim() || salvar.isPending}>
-            Pular semana
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmar
+      titulo={`Pular ${rotuloSemana(semana.semana, semana.sub)}`}
+      descricao={
+        <div className="grid gap-2">
+          <p>
+            A dose não se perde: ela e todas as seguintes andam para a próxima semana livre. Semanas já feitas ficam onde estão,
+            e a semana pulada não conta no progresso.
+          </p>
+          {outraPendente && (
+            <p className="rounded-[12px] bg-[var(--atencao)]/10 p-3 text-[var(--atencao)]">
+              Esta semana tem duas aplicações pendentes, e as duas andam juntas. Para adiar só uma medicação, use Realizar → Mover.
+            </p>
+          )}
+        </div>
+      }
+      pedirMotivo
+      motivos={MOTIVOS_PULO}
+      textoBotao="Pular semana"
+      carregando={salvar.isPending}
+      onConfirmar={({ motivo }) => salvar.mutate(motivo)}
+      fechar={fechar}
+    />
   );
 }
 
@@ -707,7 +783,12 @@ function Editar({
 
 // ─── Cancelar / desfazer (com senha) ────────────────────────
 
-function Cancelar({ app, fechar }: { app: Application; fechar: () => void }) {
+function Cancelar({ app, dados, fechar }: { app: Application; dados: DadosPlano; fechar: () => void }) {
+  const { data: produtos = [] } = useProdutos();
+  const itensApp = new Set(dados.itens.filter((i) => i.application_id === app.id).map((i) => i.id));
+  const devolve = new Map<string, number>();
+  for (const c of dados.consumos)
+    if (itensApp.has(c.application_item_id)) devolve.set(c.product_id, (devolve.get(c.product_id) ?? 0) + c.quantidade);
   const recarregar = useRecarregarPlano();
   const [senha, setSenha] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -740,9 +821,23 @@ function Cancelar({ app, fechar }: { app: Application; fechar: () => void }) {
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
           {pulada
-            ? "As doses voltam uma semana para trás."
+            ? "As doses que este pulo empurrou voltam para a semana de origem."
             : "As quantidades consumidas voltam para os lotes (movimento de estorno) e a semana volta a ficar a realizar."}
         </p>
+        {devolve.size > 0 && (
+          <div className="rounded-[16px] border p-4 text-sm">
+            <p className="mb-1 font-medium">Volta para o estoque</p>
+            {[...devolve.entries()].map(([id, q]) => {
+              const p = produtos.find((x) => x.id === id);
+              return (
+                <p key={id} className="flex justify-between gap-3">
+                  <span>{p?.nome}</span>
+                  <span>{qtd(q, p?.unidade)}</span>
+                </p>
+              );
+            })}
+          </div>
+        )}
         <Campo label="Motivo">
           <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} />
         </Campo>

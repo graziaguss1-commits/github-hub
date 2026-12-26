@@ -105,7 +105,10 @@ function Login() {
               type="button"
               className="text-sm text-muted-foreground underline-offset-4 hover:underline"
               onClick={async () => {
-                if (!email.includes("@")) return toast.error("Digite seu e-mail acima primeiro.");
+                if (!email.includes("@")) {
+                  toast.error("Digite seu e-mail acima primeiro.");
+                  return;
+                }
                 const { error } = await supabase.auth.resetPasswordForEmail(email, {
                   redirectTo: `${window.location.origin}/definir-senha`,
                 });

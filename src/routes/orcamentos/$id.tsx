@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, Check, Repeat, ChevronDown, ChevronUp, Copy, CreditCard, FileDown, Gift, Plus, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Repeat, ChevronDown, ChevronUp, Copy, CreditCard, FileDown, Gift, Plus, Send, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ import {
 } from "@/components/orcamento/dados";
 import { useDadosPlano, useRecarregarPlano } from "@/components/plano/dados";
 import { PrescricaoComResumo } from "@/components/plano/PrescricaoComResumo";
+import { SaldoRestante } from "@/components/plano/SaldoRestante";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { brl, data, hojeISO, num, qtd, UNIDADE_LABEL } from "@/lib/format";
 import { useComposicao, usePerfis, useProcedimentos, useProdutos } from "@/lib/queries";
+import { MOTIVOS_CANCELAR_ORCAMENTO } from "@/lib/motivos";
 import { check, supabase } from "@/lib/supabase";
 import type { Plan, Procedure, ProcedureItem, Product, Quote, QuoteItem, UnidadeDose } from "@/lib/types";
 
@@ -791,9 +793,10 @@ function Acoes({ dados, irParaPrescricao }: { dados: DadosOrcamento; irParaPresc
   const recarregarPlano = useRecarregarPlano();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [dialogo, setDialogo] = useState<"aprovar" | "perdido" | "cancelar" | "excluir" | "trocar" | null>(null);
+  const [dialogo, setDialogo] = useState<"aprovar" | "perdido" | "cancelar" | "excluir" | "trocar" | "reverter" | null>(null);
   const { status } = dados.quote;
   const aberto = status === "rascunho" || status === "enviado";
+  const voltaAprovado = (dados.quote.status_anterior ?? (dados.quote.plan_id ? "aprovado" : "rascunho")) === "aprovado";
   const fechar = () => setDialogo(null);
   const depois = () => {
     recarregarOrc();
@@ -834,14 +837,50 @@ function Acoes({ dados, irParaPrescricao }: { dados: DadosOrcamento; irParaPresc
     onError: (e) => toast.error(e.message),
   });
 
+  const reverter = useMutation({
+    mutationFn: async (senha: string) =>
+      check(await supabase.rpc("reverter_orcamento", { p_quote_id: dados.quote.id, p_senha: senha || null })) as number,
+    onSuccess: (doses) => {
+      toast.success(
+        voltaAprovado
+          ? doses > 0
+            ? `Cancelamento revertido: ${doses} dose(s) voltaram para a prescrição.`
+            : "Cancelamento revertido. Confira a prescrição: nenhuma dose pendente voltou."
+          : "Orçamento reaberto.",
+      );
+      depois();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   if (status === "cancelado" || status === "perdido") {
-    return dados.quote.motivo_status ? (
-      <p className="text-right text-sm text-muted-foreground">
-        {status === "cancelado" ? "Cancelado" : "Perdido"}
-        {dados.quote.status_alterado_em && ` em ${data(dados.quote.status_alterado_em.slice(0, 10))}`} · Motivo:{" "}
-        {dados.quote.motivo_status}
-      </p>
-    ) : null;
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <p className="text-sm text-muted-foreground">
+          {status === "cancelado" ? "Cancelado" : "Perdido"}
+          {dados.quote.status_alterado_em && ` em ${data(dados.quote.status_alterado_em.slice(0, 10))}`}
+          {dados.quote.motivo_status && ` · Motivo: ${dados.quote.motivo_status}`}
+        </p>
+        <Button variant="outline" onClick={() => setDialogo("reverter")}>
+          <Undo2 /> {status === "cancelado" ? "Reverter cancelamento" : "Reabrir orçamento"}
+        </Button>
+        {dialogo === "reverter" && (
+          <Confirmar
+            titulo={status === "cancelado" ? "Reverter o cancelamento?" : "Reabrir o orçamento?"}
+            descricao={
+              voltaAprovado
+                ? "O orçamento volta a aprovado, o plano reabre e as doses que faltavam voltam para a prescrição, nas mesmas semanas."
+                : "O orçamento volta a ficar em aberto."
+            }
+            pedirSenha={voltaAprovado}
+            textoBotao={status === "cancelado" ? "Reverter" : "Reabrir"}
+            carregando={reverter.isPending}
+            onConfirmar={({ senha }) => reverter.mutate(senha)}
+            fechar={fechar}
+          />
+        )}
+      </div>
+    );
   }
 
   return (
@@ -912,11 +951,23 @@ function Acoes({ dados, irParaPrescricao }: { dados: DadosOrcamento; irParaPresc
         <Confirmar
           titulo={`Cancelar o orçamento #${dados.quote.numero}?`}
           descricao={
-            status === "aprovado"
-              ? "O plano será encerrado e as doses ainda não aplicadas saem da prescrição. As aplicações já feitas e a baixa de estoque continuam no histórico."
-              : undefined
+            status === "aprovado" ? (
+              <div className="grid gap-3">
+                <p>
+                  O plano será encerrado e as doses ainda não aplicadas saem da prescrição. As aplicações já feitas e a baixa
+                  de estoque continuam no histórico. Dá para reverter depois.
+                </p>
+                {dados.quote.plan_id && (
+                  <SaldoRestante
+                    planId={dados.quote.plan_id}
+                    orcamento={{ itens: dados.itens, subtotal: dados.total.subtotal, total: dados.total.total }}
+                  />
+                )}
+              </div>
+            ) : undefined
           }
           pedirMotivo
+          motivos={MOTIVOS_CANCELAR_ORCAMENTO}
           pedirSenha={status === "aprovado"}
           textoBotao="Cancelar orçamento"
           destrutivo

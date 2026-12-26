@@ -24,11 +24,17 @@ function DefinirSenha() {
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    if (senha !== confirma) return toast.error("As senhas não conferem.");
+    if (senha !== confirma) {
+      toast.error("As senhas não conferem.");
+      return;
+    }
     setEnviando(true);
     const { error } = await supabase.auth.updateUser({ password: senha });
     setEnviando(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     toast.success("Senha criada. Bem-vinda(o)!");
     void navigate({ to: "/" });
   }

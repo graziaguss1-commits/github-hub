@@ -83,6 +83,7 @@ export type Plan = {
   medico_id: string | null;
   inicio: string;
   status: "ativo" | "pausado" | "encerrado";
+  motivo_status: string | null;
   observacoes: string | null;
   created_at: string;
 };
@@ -127,6 +128,8 @@ export type Application = {
   enfermeiro_id: string | null;
   observacoes: string | null;
   cancelamento_motivo: string | null;
+  cancelado_em: string | null;
+  cancelado_por: string | null;
   created_at: string;
 };
 
@@ -207,6 +210,7 @@ export type Quote = {
   acrescimo_valor: number;
   motivo_status: string | null;
   status_alterado_em: string | null;
+  status_anterior: QuoteStatus | null;
 };
 
 export type QuoteItem = {

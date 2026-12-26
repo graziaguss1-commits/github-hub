@@ -13,6 +13,7 @@ import { Compras } from "@/components/plano/Compras";
 import { useDadosPlano, usePlanos, useRecarregarPlano } from "@/components/plano/dados";
 import { Execucao } from "@/components/plano/Execucao";
 import { PrescricaoComResumo } from "@/components/plano/PrescricaoComResumo";
+import { SaldoRestante } from "@/components/plano/SaldoRestante";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ import { usePode } from "@/lib/auth";
 import { brl, data, hojeISO, idade, inicioDaSemana } from "@/lib/format";
 import { usePerfis } from "@/lib/queries";
 import { check, supabase } from "@/lib/supabase";
-import type { Patient, Plan, ProgressoPlano } from "@/lib/types";
+import type { Patient, Plan, ProgressoPlano, QuoteStatus } from "@/lib/types";
 
 export const Route = createFileRoute("/pacientes/$id")({
   head: () => ({ meta: [{ title: "Paciente — Controle de Aplicações" }] }),
@@ -172,8 +173,8 @@ function CabecalhoPlano({
   const { data: quote } = useQuery({
     queryKey: ["quote-do-plano", plano.id],
     queryFn: async () =>
-      check(await supabase.from("quotes").select("id, numero").eq("plan_id", plano.id).maybeSingle()) as
-        | { id: string; numero: number }
+      check(await supabase.from("quotes").select("id, numero, status").eq("plan_id", plano.id).maybeSingle()) as
+        | { id: string; numero: number; status: QuoteStatus }
         | null,
   });
   const fim = format(addDays(inicioDaSemana(plano.inicio, ultimaSemana), 6), "yyyy-MM-dd");
@@ -208,8 +209,9 @@ function CabecalhoPlano({
           </Link>
         )}
         {plano.status !== "ativo" && <Etiqueta>{STATUS_PLANO[plano.status]}</Etiqueta>}
+        {plano.motivo_status && <span className="text-sm text-muted-foreground">{plano.motivo_status}</span>}
         {medico && <span className="text-sm text-muted-foreground">Médico(a): {medico}</span>}
-        <div className="ml-auto">{podePlano && <StatusPlano plano={plano} />}</div>
+        <div className="ml-auto">{podePlano && <StatusPlano plano={plano} orcamentoCancelado={quote?.status === "cancelado"} />}</div>
       </div>
 
       <div className="destaque px-6 py-5">
@@ -299,46 +301,55 @@ function OrcamentosDoPaciente({ patientId }: { patientId: string }) {
   );
 }
 
-function StatusPlano({ plano }: { plano: Plan }) {
+function StatusPlano({ plano, orcamentoCancelado }: { plano: Plan; orcamentoCancelado: boolean }) {
   const recarregar = useRecarregarPlano();
   const [encerrar, setEncerrar] = useState(false);
   const mudar = useMutation({
-    mutationFn: async (status: Plan["status"]) =>
-      check(await supabase.from("plans").update({ status }).eq("id", plano.id)),
+    mutationFn: async ({ status, motivo }: { status: Plan["status"]; motivo?: string }) =>
+      check(await supabase.rpc("mudar_status_plano", { p_plan_id: plano.id, p_status: status, p_motivo: motivo ?? null })),
     onSuccess: () => {
       toast.success("Plano atualizado.");
       recarregar();
+      setEncerrar(false);
     },
     onError: (e) => toast.error(e.message),
   });
 
-  if (plano.status === "encerrado") return null;
+  if (plano.status === "encerrado") {
+    // Plano de orçamento cancelado só volta revertendo o cancelamento no orçamento.
+    return orcamentoCancelado ? null : (
+      <Button size="sm" variant="outline" disabled={mudar.isPending} onClick={() => mudar.mutate({ status: "ativo" })}>
+        Reabrir plano
+      </Button>
+    );
+  }
   return (
     <div className="flex gap-2">
-      {plano.status === "ativo" ? (
-        <Button size="sm" variant="outline" onClick={() => mudar.mutate("pausado")}>
-          Pausar
-        </Button>
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => mudar.mutate("ativo")}>
-          Reativar
-        </Button>
-      )}
       <Button
         size="sm"
-        variant="ghost"
-        onClick={() => setEncerrar(true)}
+        variant="outline"
+        disabled={mudar.isPending}
+        onClick={() => mudar.mutate({ status: plano.status === "ativo" ? "pausado" : "ativo" })}
       >
+        {plano.status === "ativo" ? "Pausar" : "Reativar"}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setEncerrar(true)}>
         Encerrar
       </Button>
       {encerrar && (
         <Confirmar
           titulo="Encerrar o plano?"
-          descricao="As semanas não feitas ficam bloqueadas. As aplicações já feitas continuam no histórico."
+          descricao={
+            <div className="grid gap-3">
+              <p>As semanas não feitas ficam bloqueadas. As aplicações já feitas continuam no histórico. Dá para reabrir depois.</p>
+              <SaldoRestante planId={plano.id} />
+            </div>
+          }
+          pedirMotivo
           textoBotao="Encerrar"
           destrutivo
           carregando={mudar.isPending}
-          onConfirmar={() => mudar.mutate("encerrado", { onSettled: () => setEncerrar(false) })}
+          onConfirmar={({ motivo }) => mudar.mutate({ status: "encerrado", motivo })}
           fechar={() => setEncerrar(false)}
         />
       )}

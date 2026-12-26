@@ -38,7 +38,7 @@ const GRUPOS = [
     itens: [{ to: "/equipe", label: "Equipe", icon: UserCog }],
   },
 ] as const;
-const NAV = GRUPOS.flatMap((g) => g.itens);
+const NAV = [...GRUPOS[0].itens, ...GRUPOS[1].itens, ...GRUPOS[2].itens];
 
 export function AppShell({ titulo, acoes, children }: { titulo: string; acoes?: ReactNode; children: ReactNode }) {
   const { carregando, session, perfil } = useAuth();

@@ -26,6 +26,9 @@ type Chip = {
   sub_semana: number;
   dose: string;
   realizada: boolean;
+  // dose já gravada: volta com o mesmo id e a mesma observação ao salvar
+  id?: string;
+  observacao?: string | null;
   // troca feita no Realizar: é preservada ao salvar a prescrição
   troca?: Troca | undefined;
 };
@@ -63,6 +66,8 @@ export function Prescricao({ plano, dados }: { plano: Plan; dados: DadosPlano })
   const [chips, setChips] = useState<Chip[]>(() =>
     dados.doses.map((d) => ({
       key: d.id,
+      id: d.id,
+      observacao: d.observacao,
       purchase_id: d.purchase_id,
       semana: d.semana,
       sub_semana: d.sub_semana,
@@ -199,6 +204,8 @@ export function Prescricao({ plano, dados }: { plano: Plan; dados: DadosPlano })
       const doses = chips
         .filter((c) => !c.realizada)
         .map((c) => ({
+          id: c.id ?? null,
+          observacao: c.observacao ?? null,
           purchase_id: c.purchase_id,
           semana: c.semana,
           sub_semana: c.sub_semana,
