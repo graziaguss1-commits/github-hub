@@ -10,27 +10,22 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as DefinirSenhaRouteImport } from './routes/definir-senha'
-import { Route as ProdutosRouteImport } from './routes/produtos'
-import { Route as ProcedimentosRouteImport } from './routes/procedimentos'
-import { Route as EstoqueRouteImport } from './routes/estoque'
 import { Route as EquipeRouteImport } from './routes/equipe'
-import { Route as PacientesIndexRouteImport } from './routes/pacientes/index'
-import { Route as PacientesIdRouteImport } from './routes/pacientes/$id'
-import { Route as OrcamentosIndexRouteImport } from './routes/orcamentos/index'
-import { Route as OrcamentosIdRouteImport } from './routes/orcamentos/$id'
+import { Route as EstoqueRouteImport } from './routes/estoque'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProcedimentosRouteImport } from './routes/procedimentos'
+import { Route as ProdutosRouteImport } from './routes/produtos'
 import { Route as ImprimirOrcamentoIdRouteImport } from './routes/imprimir-orcamento/$id'
 import { Route as ImprimirPlanoIdRouteImport } from './routes/imprimir-plano/$id'
+import { Route as OrcamentosIndexRouteImport } from './routes/orcamentos/index'
+import { Route as OrcamentosIdRouteImport } from './routes/orcamentos/$id'
+import { Route as PacientesIndexRouteImport } from './routes/pacientes/index'
+import { Route as PacientesIdRouteImport } from './routes/pacientes/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
@@ -38,14 +33,9 @@ const DefinirSenhaRoute = DefinirSenhaRouteImport.update({
   path: '/definir-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProdutosRoute = ProdutosRouteImport.update({
-  id: '/produtos',
-  path: '/produtos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProcedimentosRoute = ProcedimentosRouteImport.update({
-  id: '/procedimentos',
-  path: '/procedimentos',
+const EquipeRoute = EquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EstoqueRoute = EstoqueRouteImport.update({
@@ -53,29 +43,19 @@ const EstoqueRoute = EstoqueRouteImport.update({
   path: '/estoque',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EquipeRoute = EquipeRouteImport.update({
-  id: '/equipe',
-  path: '/equipe',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PacientesIndexRoute = PacientesIndexRouteImport.update({
-  id: '/pacientes/',
-  path: '/pacientes/',
+const ProcedimentosRoute = ProcedimentosRouteImport.update({
+  id: '/procedimentos',
+  path: '/procedimentos',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PacientesIdRoute = PacientesIdRouteImport.update({
-  id: '/pacientes/$id',
-  path: '/pacientes/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrcamentosIndexRoute = OrcamentosIndexRouteImport.update({
-  id: '/orcamentos/',
-  path: '/orcamentos/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrcamentosIdRoute = OrcamentosIdRouteImport.update({
-  id: '/orcamentos/$id',
-  path: '/orcamentos/$id',
+const ProdutosRoute = ProdutosRouteImport.update({
+  id: '/produtos',
+  path: '/produtos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImprimirOrcamentoIdRoute = ImprimirOrcamentoIdRouteImport.update({
@@ -88,115 +68,135 @@ const ImprimirPlanoIdRoute = ImprimirPlanoIdRouteImport.update({
   path: '/imprimir-plano/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrcamentosIndexRoute = OrcamentosIndexRouteImport.update({
+  id: '/orcamentos/',
+  path: '/orcamentos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrcamentosIdRoute = OrcamentosIdRouteImport.update({
+  id: '/orcamentos/$id',
+  path: '/orcamentos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PacientesIndexRoute = PacientesIndexRouteImport.update({
+  id: '/pacientes/',
+  path: '/pacientes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PacientesIdRoute = PacientesIdRouteImport.update({
+  id: '/pacientes/$id',
+  path: '/pacientes/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/login': typeof LoginRoute
   '/definir-senha': typeof DefinirSenhaRoute
-  '/produtos': typeof ProdutosRoute
-  '/procedimentos': typeof ProcedimentosRoute
-  '/estoque': typeof EstoqueRoute
   '/equipe': typeof EquipeRoute
-  '/pacientes/': typeof PacientesIndexRoute
-  '/pacientes/$id': typeof PacientesIdRoute
-  '/orcamentos/': typeof OrcamentosIndexRoute
-  '/orcamentos/$id': typeof OrcamentosIdRoute
+  '/estoque': typeof EstoqueRoute
+  '/login': typeof LoginRoute
+  '/procedimentos': typeof ProcedimentosRoute
+  '/produtos': typeof ProdutosRoute
   '/imprimir-orcamento/$id': typeof ImprimirOrcamentoIdRoute
   '/imprimir-plano/$id': typeof ImprimirPlanoIdRoute
+  '/orcamentos/$id': typeof OrcamentosIdRoute
+  '/pacientes/$id': typeof PacientesIdRoute
+  '/orcamentos/': typeof OrcamentosIndexRoute
+  '/pacientes/': typeof PacientesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/login': typeof LoginRoute
   '/definir-senha': typeof DefinirSenhaRoute
-  '/produtos': typeof ProdutosRoute
-  '/procedimentos': typeof ProcedimentosRoute
-  '/estoque': typeof EstoqueRoute
   '/equipe': typeof EquipeRoute
-  '/pacientes': typeof PacientesIndexRoute
-  '/pacientes/$id': typeof PacientesIdRoute
-  '/orcamentos': typeof OrcamentosIndexRoute
-  '/orcamentos/$id': typeof OrcamentosIdRoute
+  '/estoque': typeof EstoqueRoute
+  '/login': typeof LoginRoute
+  '/procedimentos': typeof ProcedimentosRoute
+  '/produtos': typeof ProdutosRoute
   '/imprimir-orcamento/$id': typeof ImprimirOrcamentoIdRoute
   '/imprimir-plano/$id': typeof ImprimirPlanoIdRoute
+  '/orcamentos/$id': typeof OrcamentosIdRoute
+  '/pacientes/$id': typeof PacientesIdRoute
+  '/orcamentos': typeof OrcamentosIndexRoute
+  '/pacientes': typeof PacientesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/login': typeof LoginRoute
   '/definir-senha': typeof DefinirSenhaRoute
-  '/produtos': typeof ProdutosRoute
-  '/procedimentos': typeof ProcedimentosRoute
-  '/estoque': typeof EstoqueRoute
   '/equipe': typeof EquipeRoute
-  '/pacientes/': typeof PacientesIndexRoute
-  '/pacientes/$id': typeof PacientesIdRoute
-  '/orcamentos/': typeof OrcamentosIndexRoute
-  '/orcamentos/$id': typeof OrcamentosIdRoute
+  '/estoque': typeof EstoqueRoute
+  '/login': typeof LoginRoute
+  '/procedimentos': typeof ProcedimentosRoute
+  '/produtos': typeof ProdutosRoute
   '/imprimir-orcamento/$id': typeof ImprimirOrcamentoIdRoute
   '/imprimir-plano/$id': typeof ImprimirPlanoIdRoute
+  '/orcamentos/$id': typeof OrcamentosIdRoute
+  '/pacientes/$id': typeof PacientesIdRoute
+  '/orcamentos/': typeof OrcamentosIndexRoute
+  '/pacientes/': typeof PacientesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/login'
     | '/definir-senha'
-    | '/produtos'
-    | '/procedimentos'
-    | '/estoque'
     | '/equipe'
-    | '/pacientes/'
-    | '/pacientes/$id'
-    | '/orcamentos/'
-    | '/orcamentos/$id'
+    | '/estoque'
+    | '/login'
+    | '/procedimentos'
+    | '/produtos'
     | '/imprimir-orcamento/$id'
     | '/imprimir-plano/$id'
+    | '/orcamentos/$id'
+    | '/pacientes/$id'
+    | '/orcamentos/'
+    | '/pacientes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/login'
     | '/definir-senha'
-    | '/produtos'
-    | '/procedimentos'
-    | '/estoque'
     | '/equipe'
-    | '/pacientes'
-    | '/pacientes/$id'
-    | '/orcamentos'
-    | '/orcamentos/$id'
+    | '/estoque'
+    | '/login'
+    | '/procedimentos'
+    | '/produtos'
     | '/imprimir-orcamento/$id'
     | '/imprimir-plano/$id'
+    | '/orcamentos/$id'
+    | '/pacientes/$id'
+    | '/orcamentos'
+    | '/pacientes'
   id:
     | '__root__'
     | '/'
-    | '/login'
     | '/definir-senha'
-    | '/produtos'
-    | '/procedimentos'
-    | '/estoque'
     | '/equipe'
-    | '/pacientes/'
-    | '/pacientes/$id'
-    | '/orcamentos/'
-    | '/orcamentos/$id'
+    | '/estoque'
+    | '/login'
+    | '/procedimentos'
+    | '/produtos'
     | '/imprimir-orcamento/$id'
     | '/imprimir-plano/$id'
+    | '/orcamentos/$id'
+    | '/pacientes/$id'
+    | '/orcamentos/'
+    | '/pacientes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  LoginRoute: typeof LoginRoute
   DefinirSenhaRoute: typeof DefinirSenhaRoute
-  ProdutosRoute: typeof ProdutosRoute
-  ProcedimentosRoute: typeof ProcedimentosRoute
-  EstoqueRoute: typeof EstoqueRoute
   EquipeRoute: typeof EquipeRoute
-  PacientesIndexRoute: typeof PacientesIndexRoute
-  PacientesIdRoute: typeof PacientesIdRoute
-  OrcamentosIndexRoute: typeof OrcamentosIndexRoute
-  OrcamentosIdRoute: typeof OrcamentosIdRoute
+  EstoqueRoute: typeof EstoqueRoute
+  LoginRoute: typeof LoginRoute
+  ProcedimentosRoute: typeof ProcedimentosRoute
+  ProdutosRoute: typeof ProdutosRoute
   ImprimirOrcamentoIdRoute: typeof ImprimirOrcamentoIdRoute
   ImprimirPlanoIdRoute: typeof ImprimirPlanoIdRoute
+  OrcamentosIdRoute: typeof OrcamentosIdRoute
+  PacientesIdRoute: typeof PacientesIdRoute
+  OrcamentosIndexRoute: typeof OrcamentosIndexRoute
+  PacientesIndexRoute: typeof PacientesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,39 +208,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/definir-senha': {
       id: '/definir-senha'
       path: '/definir-senha'
       fullPath: '/definir-senha'
       preLoaderRoute: typeof DefinirSenhaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/produtos': {
-      id: '/produtos'
-      path: '/produtos'
-      fullPath: '/produtos'
-      preLoaderRoute: typeof ProdutosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/procedimentos': {
-      id: '/procedimentos'
-      path: '/procedimentos'
-      fullPath: '/procedimentos'
-      preLoaderRoute: typeof ProcedimentosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/estoque': {
-      id: '/estoque'
-      path: '/estoque'
-      fullPath: '/estoque'
-      preLoaderRoute: typeof EstoqueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/equipe': {
@@ -250,32 +222,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EquipeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pacientes/': {
-      id: '/pacientes/'
-      path: '/pacientes/'
-      fullPath: '/pacientes/'
-      preLoaderRoute: typeof PacientesIndexRouteImport
+    '/estoque': {
+      id: '/estoque'
+      path: '/estoque'
+      fullPath: '/estoque'
+      preLoaderRoute: typeof EstoqueRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pacientes/$id': {
-      id: '/pacientes/$id'
-      path: '/pacientes/$id'
-      fullPath: '/pacientes/$id'
-      preLoaderRoute: typeof PacientesIdRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/orcamentos/': {
-      id: '/orcamentos/'
-      path: '/orcamentos/'
-      fullPath: '/orcamentos/'
-      preLoaderRoute: typeof OrcamentosIndexRouteImport
+    '/procedimentos': {
+      id: '/procedimentos'
+      path: '/procedimentos'
+      fullPath: '/procedimentos'
+      preLoaderRoute: typeof ProcedimentosRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/orcamentos/$id': {
-      id: '/orcamentos/$id'
-      path: '/orcamentos/$id'
-      fullPath: '/orcamentos/$id'
-      preLoaderRoute: typeof OrcamentosIdRouteImport
+    '/produtos': {
+      id: '/produtos'
+      path: '/produtos'
+      fullPath: '/produtos'
+      preLoaderRoute: typeof ProdutosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/imprimir-orcamento/$id': {
@@ -292,23 +264,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImprimirPlanoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orcamentos/': {
+      id: '/orcamentos/'
+      path: '/orcamentos'
+      fullPath: '/orcamentos/'
+      preLoaderRoute: typeof OrcamentosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orcamentos/$id': {
+      id: '/orcamentos/$id'
+      path: '/orcamentos/$id'
+      fullPath: '/orcamentos/$id'
+      preLoaderRoute: typeof OrcamentosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pacientes/': {
+      id: '/pacientes/'
+      path: '/pacientes'
+      fullPath: '/pacientes/'
+      preLoaderRoute: typeof PacientesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pacientes/$id': {
+      id: '/pacientes/$id'
+      path: '/pacientes/$id'
+      fullPath: '/pacientes/$id'
+      preLoaderRoute: typeof PacientesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  LoginRoute: LoginRoute,
   DefinirSenhaRoute: DefinirSenhaRoute,
-  ProdutosRoute: ProdutosRoute,
-  ProcedimentosRoute: ProcedimentosRoute,
-  EstoqueRoute: EstoqueRoute,
   EquipeRoute: EquipeRoute,
-  PacientesIndexRoute: PacientesIndexRoute,
-  PacientesIdRoute: PacientesIdRoute,
-  OrcamentosIndexRoute: OrcamentosIndexRoute,
-  OrcamentosIdRoute: OrcamentosIdRoute,
+  EstoqueRoute: EstoqueRoute,
+  LoginRoute: LoginRoute,
+  ProcedimentosRoute: ProcedimentosRoute,
+  ProdutosRoute: ProdutosRoute,
   ImprimirOrcamentoIdRoute: ImprimirOrcamentoIdRoute,
   ImprimirPlanoIdRoute: ImprimirPlanoIdRoute,
+  OrcamentosIdRoute: OrcamentosIdRoute,
+  PacientesIdRoute: PacientesIdRoute,
+  OrcamentosIndexRoute: OrcamentosIndexRoute,
+  PacientesIndexRoute: PacientesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

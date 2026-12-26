@@ -299,7 +299,8 @@ function StatusSemana({ sit }: { sit: "realizada" | "pulada" | "bloqueada" | "at
 
 // ─── Realizar ───────────────────────────────────────────────
 
-type ItemForm = { dose_real: string; lotes: Record<string, string> };
+// base = dose prevista quando a pessoa digitou; se a dose for movida ou trocada depois, o digitado não vale mais.
+type ItemForm = { dose_real: string; base: number; lotes: Record<string, string> };
 
 function Realizar({
   plano,
@@ -323,9 +324,7 @@ function Realizar({
   const { data: lotes = [] } = useLotesComSaldo();
   const [dataApl, setDataApl] = useState(hojeISO());
   const [obs, setObs] = useState("");
-  const [form, setForm] = useState<Record<string, ItemForm>>(() =>
-    Object.fromEntries(semana.doses.map((d) => [d.id, { dose_real: String(prevista(d)), lotes: {} }])),
-  );
+  const [form, setForm] = useState<Record<string, ItemForm>>({});
 
   // Consumo por dose e produto, com o lote sugerido pela validade mais próxima (FEFO).
   const numerarDoses = numerar(semana.doses);
@@ -334,7 +333,11 @@ function Realizar({
     // Dose trocada: composição, unidade e dose vêm da medicação nova.
     const procId = d.substituto_procedure_id ?? compra?.procedure_id;
     const unidade = d.substituto_unidade ?? compra?.unidade_dose;
-    const f = form[d.id] ?? { dose_real: String(prevista(d)), lotes: {} };
+    const digitado = form[d.id];
+    const f =
+      digitado?.base === prevista(d)
+        ? digitado
+        : { dose_real: String(prevista(d)), base: prevista(d), lotes: digitado?.lotes ?? {} };
     const doseReal = num(f.dose_real);
     const produtosDaDose = comp
       .filter((c) => c.procedure_id === procId)
